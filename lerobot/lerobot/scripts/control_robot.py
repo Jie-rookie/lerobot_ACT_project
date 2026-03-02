@@ -98,6 +98,9 @@ import logging
 import time
 from pathlib import Path
 from typing import List
+import os
+import shutil
+import keyboard
 
 # from safetensors.torch import load_file, save_file
 from lerobot.common.datasets.lerobot_dataset import LeRobotDataset
@@ -272,51 +275,61 @@ def record(
     if has_method(robot, "teleop_safety_stop"):
         robot.teleop_safety_stop()
 
-    recorded_episodes = 0
-    while True:
-        if recorded_episodes >= num_episodes:
-            break
+    try:
+        print("按下 'E' 键开始抓取...")
+        while True:
+            if keyboard.is_pressed('e'):  # 检测 'Q' 键是否被按下
+                print("已检测到 'E' 键，开始抓取")
+                break
 
-        # TODO(aliberts): add task prompt for multitask here. Might need to temporarily disable event if
-        # input() messes with them.
-        # if multi_task:
-        #     task = input("Enter your task description: ")
+        recorded_episodes = 0
+        while True:
+            if recorded_episodes >= num_episodes:
+                break
 
-        log_say(f"Recording episode {dataset.num_episodes}", play_sounds)
-        record_episode(
-            dataset=dataset,
-            robot=robot,
-            events=events,
-            episode_time_s=episode_time_s,
-            display_cameras=display_cameras,
-            policy=policy,
-            device=device,
-            use_amp=use_amp,
-            fps=fps,
-        )
+            # TODO(aliberts): add task prompt for multitask here. Might need to temporarily disable event if
+            # input() messes with them.
+            # if multi_task:
+            #     task = input("Enter your task description: ")
 
-        # Execute a few seconds without recording to give time to manually reset the environment
-        # Current code logic doesn't allow to teleoperate during this time.
-        # TODO(rcadene): add an option to enable teleoperation during reset
-        # Skip reset for the last episode to be recorded
-        if not events["stop_recording"] and (
-            (dataset.num_episodes < num_episodes - 1) or events["rerecord_episode"]
-        ):
-            log_say("Reset the environment", play_sounds)
-            reset_environment(robot, events, reset_time_s)
+            log_say(f"Recording episode {dataset.num_episodes}", play_sounds)
+            record_episode(
+                dataset=dataset,
+                robot=robot,
+                events=events,
+                episode_time_s=episode_time_s,
+                display_cameras=display_cameras,
+                policy=policy,
+                device=device,
+                use_amp=use_amp,
+                fps=fps,
+            )
 
-        if events["rerecord_episode"]:
-            log_say("Re-record episode", play_sounds)
-            events["rerecord_episode"] = False
-            events["exit_early"] = False
-            dataset.clear_episode_buffer()
-            continue
+            # Execute a few seconds without recording to give time to manually reset the environment
+            # Current code logic doesn't allow to teleoperate during this time.
+            # TODO(rcadene): add an option to enable teleoperation during reset
+            # Skip reset for the last episode to be recorded
+            if not events["stop_recording"] and (
+                (dataset.num_episodes < num_episodes - 1) or events["rerecord_episode"]
+            ):
+                log_say("Reset the environment", play_sounds)
+                reset_environment(robot, events, reset_time_s)
 
-        dataset.save_episode(task)
-        recorded_episodes += 1
+            if events["rerecord_episode"]:
+                log_say("Re-record episode", play_sounds)
+                events["rerecord_episode"] = False
+                events["exit_early"] = False
+                dataset.clear_episode_buffer()
+                continue
 
-        if events["stop_recording"]:
-            break
+            dataset.save_episode(task)
+            recorded_episodes += 1
+
+            if events["stop_recording"]:
+                break
+
+    except KeyboardInterrupt:
+        print("所有进程已成功终止")
 
     log_say("Stop recording", play_sounds, blocking=True)
     stop_recording(robot, listener, display_cameras)
@@ -352,21 +365,57 @@ def replay(
     if not robot.is_connected:
         robot.connect()
 
-    log_say("Replaying episode", play_sounds, blocking=True)
-    for idx in range(dataset.num_frames):
-        start_episode_t = time.perf_counter()
+    # log_say("Acting episode", play_sounds, blocking=True)
+    # for idx in range(dataset.num_frames):
+    #     start_episode_t = time.perf_counter()
 
-        action = actions[idx]["action"]
-        robot.send_action(action)
+    #     action = actions[idx]["action"]
+    #     robot.send_action(action)
 
-        dt_s = time.perf_counter() - start_episode_t
-        busy_wait(1 / fps - dt_s)
+    #     dt_s = time.perf_counter() - start_episode_t
+    #     busy_wait(1 / fps - dt_s)
 
-        dt_s = time.perf_counter() - start_episode_t
-        log_control_info(robot, dt_s, fps=fps)
+    #     dt_s = time.perf_counter() - start_episode_t
+    #     log_control_info(robot, dt_s, fps=fps)
+
+    try:
+        print("按下 'E' 键开始抓取...")
+        while True:
+            if keyboard.is_pressed('e'):  # 检测 'Q' 键是否被按下
+                print("已检测到 'E' 键，开始抓取")
+                break
+        log_say("Acting episode", play_sounds, blocking=True)
+
+        for idx in range(dataset.num_frames):
+            start_episode_t = time.perf_counter()
+
+            action = actions[idx]["action"]
+            robot.send_action(action)
+
+            dt_s = time.perf_counter() - start_episode_t
+            busy_wait(1 / fps - dt_s)
+
+            dt_s = time.perf_counter() - start_episode_t
+            log_control_info(robot, dt_s, fps=fps)
+
+    except KeyboardInterrupt:
+        print("所有进程已成功终止")
+
 
 
 if __name__ == "__main__":
+
+    # 删除缓存文件夹
+    dir_path = r"C:\Users\Jie.lu\.cache\huggingface\lerobot\YizhiDianLu\eval_koch_case_2"
+    try:
+        # 如果是文件夹，则使用shutil.rmtree
+        if os.path.isdir(dir_path):
+            shutil.rmtree(dir_path)
+            print(f"文件夹 {dir_path} 成功删除")
+    except Exception as e:
+        print(f"删除 {dir_path} 失败: {e}")
+
+
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="mode", required=True)
 
